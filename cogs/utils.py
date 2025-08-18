@@ -83,6 +83,128 @@ class Utils(commands.Cog):
         embed.add_field(name="ロール数", value=len(guild.roles), inline=True)
         
         await ctx.send(embed=embed)
+    
+    @commands.command(name='members')
+    async def list_members(self, ctx, limit: int = 20):
+        """サーバーメンバー一覧を表示 (例: !members 50)"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
+        guild = ctx.guild
+        members = list(guild.members)
+        
+        # 制限値のチェック
+        if limit > 100:
+            await ctx.send("表示可能な最大数は100人です。")
+            return
+        if limit < 1:
+            await ctx.send("1以上の数値を指定してください。")
+            return
+            
+        # メンバーを参加日順でソート（新しい順）
+        members_sorted = sorted(members, key=lambda m: m.joined_at, reverse=True)
+        
+        # 指定された数だけ取得
+        members_to_show = members_sorted[:limit]
+        
+        # Embedを作成
+        embed = discord.Embed(
+            title=f"👥 {guild.name} メンバー一覧",
+            description=f"総メンバー数: {len(members)}人 (表示: {len(members_to_show)}人)",
+            color=0x3498db
+        )
+        
+        # メンバー情報を文字列として構築
+        member_list = []
+        for i, member in enumerate(members_to_show, 1):
+            # ボットかどうかの表示
+            bot_indicator = "🤖" if member.bot else "👤"
+            # オンライン状況
+            status_indicator = {
+                discord.Status.online: "🟢",
+                discord.Status.idle: "🟡", 
+                discord.Status.dnd: "🔴",
+                discord.Status.offline: "⚫"
+            }.get(member.status, "❓")
+            
+            # 参加日
+            joined = member.joined_at.strftime("%Y-%m-%d") if member.joined_at else "不明"
+            
+            member_info = f"{i}. {bot_indicator}{status_indicator} {member.display_name} (`{member.name}`) - {joined}"
+            member_list.append(member_info)
+        
+        # メンバーリストを分割して表示（Discord の文字数制限対応）
+        chunk_size = 20  # 1つのEmbedフィールドあたりのメンバー数
+        for i in range(0, len(member_list), chunk_size):
+            chunk = member_list[i:i + chunk_size]
+            field_name = f"メンバー {i+1}-{min(i+chunk_size, len(member_list))}"
+            field_value = "\n".join(chunk)
+            
+            # フィールド値が1024文字を超える場合の対処
+            if len(field_value) > 1024:
+                # さらに小さく分割
+                smaller_chunks = [chunk[j:j+10] for j in range(0, len(chunk), 10)]
+                for k, smaller_chunk in enumerate(smaller_chunks):
+                    smaller_field_name = f"{field_name} ({k+1})"
+                    smaller_field_value = "\n".join(smaller_chunk)
+                    embed.add_field(name=smaller_field_name, value=smaller_field_value, inline=False)
+            else:
+                embed.add_field(name=field_name, value=field_value, inline=False)
+        
+        # フッター情報
+        embed.set_footer(text=f"🟢オンライン 🟡離席中 🔴取り込み中 ⚫オフライン 🤖ボット")
+        
+        await ctx.send(embed=embed)
+    
+    @commands.command(name='online')
+    async def list_online_members(self, ctx):
+        """オンラインメンバーのみ表示"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
+        guild = ctx.guild
+        online_members = [m for m in guild.members if m.status != discord.Status.offline]
+        
+        embed = discord.Embed(
+            title=f"🟢 {guild.name} オンラインメンバー",
+            description=f"オンライン: {len(online_members)}人 / 総メンバー: {len(guild.members)}人",
+            color=0x2ecc71
+        )
+        
+        if not online_members:
+            embed.add_field(name="結果", value="現在オンラインのメンバーはいません。", inline=False)
+        else:
+            # ステータス別に分類
+            status_groups = {
+                discord.Status.online: [],
+                discord.Status.idle: [],
+                discord.Status.dnd: []
+            }
+            
+            for member in online_members:
+                if member.status in status_groups:
+                    status_groups[member.status].append(member)
+            
+            # 各ステータスグループを表示
+            status_names = {
+                discord.Status.online: "🟢 オンライン",
+                discord.Status.idle: "🟡 離席中", 
+                discord.Status.dnd: "🔴 取り込み中"
+            }
+            
+            for status, members in status_groups.items():
+                if members:
+                    member_names = [f"{'🤖' if m.bot else '👤'} {m.display_name}" for m in members[:15]]
+                    if len(members) > 15:
+                        member_names.append(f"...他{len(members)-15}人")
+                    
+                    embed.add_field(
+                        name=f"{status_names[status]} ({len(members)}人)",
+                        value="\n".join(member_names),
+                        inline=True
+                    )
+        
+        await ctx.send(embed=embed)
 
 async def setup(bot):
     await bot.add_cog(Utils(bot))
