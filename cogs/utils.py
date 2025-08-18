@@ -2,6 +2,9 @@ import discord
 from discord.ext import commands
 import random
 import datetime
+import csv
+import os
+import tempfile
 
 class Utils(commands.Cog):
     """ユーティリティコマンド"""
@@ -205,6 +208,269 @@ class Utils(commands.Cog):
                     )
         
         await ctx.send(embed=embed)
+    
+    @commands.command(name='export_txt')
+    async def export_members_txt(self, ctx):
+        """メンバー一覧をテキストファイルで出力"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
+        await ctx.send("📄 メンバー一覧をテキストファイルで生成中...")
+        
+        guild = ctx.guild
+        members = list(guild.members)
+        
+        # 参加日順でソート
+        members_sorted = sorted(members, key=lambda m: m.joined_at or datetime.datetime.min, reverse=True)
+        
+        # 一時ファイルを作成
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+            # ヘッダー情報
+            f.write(f"=== {guild.name} メンバー一覧 ===\n")
+            f.write(f"生成日時: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write(f"総メンバー数: {len(members)}人\n")
+            f.write("=" * 50 + "\n\n")
+            
+            # メンバー詳細情報
+            for i, member in enumerate(members_sorted, 1):
+                # 基本情報
+                f.write(f"{i:3d}. {member.display_name}\n")
+                f.write(f"     ユーザー名: {member.name}#{member.discriminator}\n")
+                f.write(f"     ユーザーID: {member.id}\n")
+                f.write(f"     ボット: {'はい' if member.bot else 'いいえ'}\n")
+                
+                # ステータス
+                status_text = {
+                    discord.Status.online: "オンライン",
+                    discord.Status.idle: "離席中",
+                    discord.Status.dnd: "取り込み中",
+                    discord.Status.offline: "オフライン"
+                }.get(member.status, "不明")
+                f.write(f"     ステータス: {status_text}\n")
+                
+                # 日付情報
+                created_at = member.created_at.strftime("%Y-%m-%d %H:%M:%S")
+                joined_at = member.joined_at.strftime("%Y-%m-%d %H:%M:%S") if member.joined_at else "不明"
+                f.write(f"     アカウント作成: {created_at}\n")
+                f.write(f"     サーバー参加: {joined_at}\n")
+                
+                # ロール情報
+                roles = [role.name for role in member.roles if role.name != "@everyone"]
+                f.write(f"     ロール: {', '.join(roles) if roles else 'なし'}\n")
+                
+                # 権限情報
+                permissions = []
+                if member.guild_permissions.administrator:
+                    permissions.append("管理者")
+                if member.guild_permissions.kick_members:
+                    permissions.append("キック")
+                if member.guild_permissions.ban_members:
+                    permissions.append("BAN")
+                if member.guild_permissions.manage_messages:
+                    permissions.append("メッセージ管理")
+                f.write(f"     主要権限: {', '.join(permissions) if permissions else 'なし'}\n")
+                
+                f.write("\n")
+            
+            temp_file_path = f.name
+        
+        # ファイルをDiscordにアップロード
+        try:
+            file = discord.File(temp_file_path, filename=f"{guild.name}_members.txt")
+            await ctx.send("📄 メンバー一覧ファイルを生成しました！", file=file)
+        except Exception as e:
+            await ctx.send(f"❌ ファイルのアップロードに失敗しました: {str(e)}")
+        finally:
+            # 一時ファイルを削除
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+    
+    @commands.command(name='export_csv')
+    async def export_members_csv(self, ctx):
+        """メンバー一覧をCSVファイルで出力"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
+        await ctx.send("📊 メンバー一覧をCSVファイルで生成中...")
+        
+        guild = ctx.guild
+        members = list(guild.members)
+        
+        # 参加日順でソート
+        members_sorted = sorted(members, key=lambda m: m.joined_at or datetime.datetime.min, reverse=True)
+        
+        # 一時ファイルを作成
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8', newline='') as f:
+            writer = csv.writer(f)
+            
+            # CSVヘッダー
+            writer.writerow([
+                'No', 'ディスプレイ名', 'ユーザー名', 'ユーザーID', 'ボット', 'ステータス',
+                'アカウント作成日', 'サーバー参加日', 'ロール', '管理者権限', 'キック権限', 'BAN権限', 'メッセージ管理権限'
+            ])
+            
+            # メンバーデータ
+            for i, member in enumerate(members_sorted, 1):
+                # ステータス
+                status_text = {
+                    discord.Status.online: "オンライン",
+                    discord.Status.idle: "離席中",
+                    discord.Status.dnd: "取り込み中",
+                    discord.Status.offline: "オフライン"
+                }.get(member.status, "不明")
+                
+                # 日付情報
+                created_at = member.created_at.strftime("%Y-%m-%d %H:%M:%S")
+                joined_at = member.joined_at.strftime("%Y-%m-%d %H:%M:%S") if member.joined_at else "不明"
+                
+                # ロール情報
+                roles = [role.name for role in member.roles if role.name != "@everyone"]
+                roles_str = ", ".join(roles) if roles else "なし"
+                
+                # 権限情報
+                is_admin = "はい" if member.guild_permissions.administrator else "いいえ"
+                can_kick = "はい" if member.guild_permissions.kick_members else "いいえ"
+                can_ban = "はい" if member.guild_permissions.ban_members else "いいえ"
+                can_manage_msgs = "はい" if member.guild_permissions.manage_messages else "いいえ"
+                
+                writer.writerow([
+                    i, member.display_name, f"{member.name}#{member.discriminator}", member.id,
+                    "はい" if member.bot else "いいえ", status_text, created_at, joined_at,
+                    roles_str, is_admin, can_kick, can_ban, can_manage_msgs
+                ])
+            
+            temp_file_path = f.name
+        
+        # ファイルをDiscordにアップロード
+        try:
+            file = discord.File(temp_file_path, filename=f"{guild.name}_members.csv")
+            embed = discord.Embed(
+                title="📊 CSV ファイル生成完了",
+                description=f"メンバー数: {len(members)}人\nExcel等で開くことができます",
+                color=0x2ecc71
+            )
+            await ctx.send(embed=embed, file=file)
+        except Exception as e:
+            await ctx.send(f"❌ ファイルのアップロードに失敗しました: {str(e)}")
+        finally:
+            # 一時ファイルを削除
+            if os.path.exists(temp_file_path):
+                os.unlink(temp_file_path)
+    
+    @commands.command(name='export_both')
+    async def export_members_both(self, ctx):
+        """メンバー一覧をテキストとCSV両方で出力"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
+        await ctx.send("📁 メンバー一覧をテキストとCSVファイルで生成中...")
+        
+        guild = ctx.guild
+        members = list(guild.members)
+        
+        # 参加日順でソート
+        members_sorted = sorted(members, key=lambda m: m.joined_at or datetime.datetime.min, reverse=True)
+        
+        temp_files = []
+        files_to_send = []
+        
+        try:
+            # テキストファイル生成
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as txt_f:
+                # テキストファイルの内容（上記と同じ）
+                txt_f.write(f"=== {guild.name} メンバー一覧 ===\n")
+                txt_f.write(f"生成日時: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                txt_f.write(f"総メンバー数: {len(members)}人\n")
+                txt_f.write("=" * 50 + "\n\n")
+                
+                for i, member in enumerate(members_sorted, 1):
+                    txt_f.write(f"{i:3d}. {member.display_name}\n")
+                    txt_f.write(f"     ユーザー名: {member.name}#{member.discriminator}\n")
+                    txt_f.write(f"     ユーザーID: {member.id}\n")
+                    txt_f.write(f"     ボット: {'はい' if member.bot else 'いいえ'}\n")
+                    
+                    status_text = {
+                        discord.Status.online: "オンライン",
+                        discord.Status.idle: "離席中",
+                        discord.Status.dnd: "取り込み中",
+                        discord.Status.offline: "オフライン"
+                    }.get(member.status, "不明")
+                    txt_f.write(f"     ステータス: {status_text}\n")
+                    
+                    created_at = member.created_at.strftime("%Y-%m-%d %H:%M:%S")
+                    joined_at = member.joined_at.strftime("%Y-%m-%d %H:%M:%S") if member.joined_at else "不明"
+                    txt_f.write(f"     アカウント作成: {created_at}\n")
+                    txt_f.write(f"     サーバー参加: {joined_at}\n")
+                    
+                    roles = [role.name for role in member.roles if role.name != "@everyone"]
+                    txt_f.write(f"     ロール: {', '.join(roles) if roles else 'なし'}\n")
+                    
+                    permissions = []
+                    if member.guild_permissions.administrator:
+                        permissions.append("管理者")
+                    if member.guild_permissions.kick_members:
+                        permissions.append("キック")
+                    if member.guild_permissions.ban_members:
+                        permissions.append("BAN")
+                    if member.guild_permissions.manage_messages:
+                        permissions.append("メッセージ管理")
+                    txt_f.write(f"     主要権限: {', '.join(permissions) if permissions else 'なし'}\n\n")
+                
+                temp_files.append(txt_f.name)
+                files_to_send.append(discord.File(txt_f.name, filename=f"{guild.name}_members.txt"))
+            
+            # CSVファイル生成
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8', newline='') as csv_f:
+                writer = csv.writer(csv_f)
+                
+                writer.writerow([
+                    'No', 'ディスプレイ名', 'ユーザー名', 'ユーザーID', 'ボット', 'ステータス',
+                    'アカウント作成日', 'サーバー参加日', 'ロール', '管理者権限', 'キック権限', 'BAN権限', 'メッセージ管理権限'
+                ])
+                
+                for i, member in enumerate(members_sorted, 1):
+                    status_text = {
+                        discord.Status.online: "オンライン",
+                        discord.Status.idle: "離席中",
+                        discord.Status.dnd: "取り込み中",
+                        discord.Status.offline: "オフライン"
+                    }.get(member.status, "不明")
+                    
+                    created_at = member.created_at.strftime("%Y-%m-%d %H:%M:%S")
+                    joined_at = member.joined_at.strftime("%Y-%m-%d %H:%M:%S") if member.joined_at else "不明"
+                    
+                    roles = [role.name for role in member.roles if role.name != "@everyone"]
+                    roles_str = ", ".join(roles) if roles else "なし"
+                    
+                    is_admin = "はい" if member.guild_permissions.administrator else "いいえ"
+                    can_kick = "はい" if member.guild_permissions.kick_members else "いいえ"
+                    can_ban = "はい" if member.guild_permissions.ban_members else "いいえ"
+                    can_manage_msgs = "はい" if member.guild_permissions.manage_messages else "いいえ"
+                    
+                    writer.writerow([
+                        i, member.display_name, f"{member.name}#{member.discriminator}", member.id,
+                        "はい" if member.bot else "いいえ", status_text, created_at, joined_at,
+                        roles_str, is_admin, can_kick, can_ban, can_manage_msgs
+                    ])
+                
+                temp_files.append(csv_f.name)
+                files_to_send.append(discord.File(csv_f.name, filename=f"{guild.name}_members.csv"))
+            
+            # 両方のファイルをアップロード
+            embed = discord.Embed(
+                title="📁 ファイル生成完了",
+                description=f"メンバー数: {len(members)}人\n📄 テキストファイル (詳細情報)\n📊 CSVファイル (表計算ソフト用)",
+                color=0x3498db
+            )
+            await ctx.send(embed=embed, files=files_to_send)
+            
+        except Exception as e:
+            await ctx.send(f"❌ ファイルのアップロードに失敗しました: {str(e)}")
+        finally:
+            # 一時ファイルを削除
+            for temp_file in temp_files:
+                if os.path.exists(temp_file):
+                    os.unlink(temp_file)
 
 async def setup(bot):
     await bot.add_cog(Utils(bot))
