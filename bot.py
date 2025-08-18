@@ -12,6 +12,8 @@ intents.guilds = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
+ALLOWED_CHANNEL_ID = 1396487307942559754
+
 async def load_cogs():
     """Cogを読み込む"""
     try:
@@ -30,17 +32,23 @@ async def on_ready():
 @bot.command(name='ping')
 async def ping(ctx):
     """簡単なpingコマンド"""
+    if ctx.channel.id != ALLOWED_CHANNEL_ID:
+        return
     latency = round(bot.latency * 1000)
     await ctx.send(f'Pong! レイテンシ: {latency}ms')
 
 @bot.command(name='hello')
 async def hello(ctx):
     """挨拶コマンド"""
+    if ctx.channel.id != ALLOWED_CHANNEL_ID:
+        return
     await ctx.send(f'こんにちは、{ctx.author.mention}さん！')
 
 @bot.command(name='info')
 async def info(ctx):
     """ボットの情報を表示"""
+    if ctx.channel.id != ALLOWED_CHANNEL_ID:
+        return
     embed = discord.Embed(title="ボット情報", color=0x00ff00)
     embed.add_field(name="サーバー数", value=len(bot.guilds), inline=True)
     embed.add_field(name="ユーザー数", value=len(bot.users), inline=True)

@@ -8,10 +8,13 @@ class Utils(commands.Cog):
     
     def __init__(self, bot):
         self.bot = bot
+        self.ALLOWED_CHANNEL_ID = 1396487307942559754
     
     @commands.command(name='roll')
     async def roll_dice(self, ctx, dice: str = "1d6"):
         """サイコロを振る (例: !roll 2d20)"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
         try:
             rolls, limit = map(int, dice.split('d'))
             if rolls > 100 or limit > 1000:
@@ -33,6 +36,8 @@ class Utils(commands.Cog):
     @commands.command(name='choose')
     async def choose(self, ctx, *choices):
         """選択肢からランダムに選ぶ"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
         if not choices:
             await ctx.send("選択肢を入力してください！")
             return
@@ -47,6 +52,8 @@ class Utils(commands.Cog):
     @commands.command(name='user')
     async def user_info(self, ctx, member: discord.Member = None):
         """ユーザー情報を表示"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
         member = member or ctx.author
         
         embed = discord.Embed(title=f"{member.display_name}の情報", color=member.color)
@@ -62,6 +69,8 @@ class Utils(commands.Cog):
     @commands.command(name='server')
     async def server_info(self, ctx):
         """サーバー情報を表示"""
+        if ctx.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
         guild = ctx.guild
         
         embed = discord.Embed(title=guild.name, color=0x9932cc)

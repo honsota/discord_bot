@@ -6,11 +6,12 @@ class Events(commands.Cog):
     
     def __init__(self, bot):
         self.bot = bot
+        self.ALLOWED_CHANNEL_ID = 1396487307942559754
     
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """新しいメンバーが参加した時"""
-        channel = discord.utils.get(member.guild.channels, name='general')
+        channel = self.bot.get_channel(self.ALLOWED_CHANNEL_ID)
         if channel:
             embed = discord.Embed(
                 title="新しいメンバーが参加しました！",
@@ -23,7 +24,7 @@ class Events(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member):
         """メンバーが退出した時"""
-        channel = discord.utils.get(member.guild.channels, name='general')
+        channel = self.bot.get_channel(self.ALLOWED_CHANNEL_ID)
         if channel:
             embed = discord.Embed(
                 title="メンバーが退出しました",
@@ -38,6 +39,10 @@ class Events(commands.Cog):
         if message.author.bot:
             return
         
+        # 特定のチャンネルでのみ反応
+        if message.channel.id != self.ALLOWED_CHANNEL_ID:
+            return
+            
         # 特定のキーワードに反応
         content = message.content.lower()
         if 'おはよう' in content:
