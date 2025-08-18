@@ -43,14 +43,9 @@ class Events(commands.Cog):
         if message.channel.id != self.ALLOWED_CHANNEL_ID:
             return
             
-        # 特定のキーワードに反応
-        content = message.content.lower()
-        if 'おはよう' in content:
-            await message.add_reaction('🌅')
-        elif 'おやすみ' in content:
-            await message.add_reaction('🌙')
-        elif 'ありがとう' in content:
-            await message.add_reaction('❤️')
+        # オウム返し機能
+        if message.content.strip():  # 空でないメッセージのみ
+            await message.channel.send(message.content)
 
 async def setup(bot):
     await bot.add_cog(Events(bot))
